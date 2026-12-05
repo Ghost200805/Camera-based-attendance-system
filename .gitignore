@@ -7,11 +7,23 @@ ENV/
 env.bak/
 venv.bak/
 
-# Python
+# Python & IDE
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.pytest_cache/
+.vscode/
+
+# Split model chunks (keep the main .onnx files in models/)
+models/*.part*
+
+# Local SQLite database & captured runtime snapshots
+*.db
+*.sqlite
+*.sqlite3
+static/captured/*
+!static/captured/.keep
 
 # OS generated files
 .DS_Store
