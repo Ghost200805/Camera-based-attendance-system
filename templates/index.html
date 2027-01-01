@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Campus Face Attendance — Role-Based Workspace</title>
+  <title>Campus Face Attendance</title>
   <style>
     :root {
       --bg: #f6efe6;
@@ -88,7 +88,14 @@
     .content-area { display: flex; flex-direction: column; min-width: 0; }
     .topbar { height: 48px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
     .topbar-title { font-size: 0.85rem; font-weight: 500; color: var(--text-2); }
-    .topbar-meta { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .day-choice { display: inline-flex; gap: .4rem; align-items: center; padding: .38rem .65rem; font-size: .85rem; border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
+    .day-choice input { width: auto; margin: 0; accent-color: var(--sidebar); }
+    .day-choice:has(input:checked) { border-color: var(--sidebar); color: var(--sidebar); background: var(--green-soft); }
+    #windowPreview { display:block; padding:.45rem 0; font-weight:600; font-variant-numeric:tabular-nums; }
+    #classMode { width:auto; max-width: 55%; }
+    #ttRows td:nth-child(2) { white-space: nowrap; }
+    .sidebar { overflow-y:auto; }
+    #classPanels > section { min-width:0; }
     .main-content { padding: 1.5rem 2rem 3.5rem; max-width: 1180px; width: 100%; }
     .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.35rem; }
     .page-head p { margin: 0.2rem 0 0; }
@@ -126,7 +133,38 @@
     tbody tr:hover { background: var(--surface-alt); }
     td.actions { text-align: right; white-space: nowrap; }
     tr.clickable-row { cursor: pointer; }
-    tr.break-row td { background: var(--amber-soft); color: var(--amber); text-align: center; font-weight: 600; }
+    .panel, .two > *, .three > *, .four > *, #classFilters > * { min-width: 0; }
+    .warning-strip { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+    .photo-layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: .85rem; align-items: start; }
+    #photoReport .cards { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
+    #photoReport h3 { font-size: .9rem; margin: 1.1rem 0 .45rem; }
+    #photoRoster td { padding: .55rem .6rem; overflow-wrap: anywhere; }
+    #photoRoster .mark-buttons { display: flex; gap: .25rem; flex-wrap: wrap; justify-content: flex-end; }
+    #photoRoster .mark-buttons button { padding: .25rem .45rem; }
+    #photoRoster .mark-buttons .present { color: var(--green); border-color: var(--green-border); }
+    #photoRoster .mark-buttons .absent { color: var(--amber); border-color: var(--amber-border); }
+    #photoRoster .confirm-delete { text-align: right; font-size: .8rem; }
+    #photoRoster .confirm-delete .mark-buttons { margin-top: .35rem; }
+    @media (max-width: 600px) {
+      #photoRoster table, #photoRoster tbody, #photoRoster tr, #photoRoster td { display: block; }
+      #photoRoster thead { display: none; }
+      #photoRoster td { border: none; padding: .2rem .55rem; }
+      #photoRoster tr { padding: .4rem 0; border-bottom: 1px solid var(--border); }
+      #photoRoster .mark-buttons { justify-content: flex-start; }
+      #photoRoster .confirm-delete { text-align: left; }
+    }
+    #photoReport .card img { height: 105px; }
+    #attendanceClock { font-variant-numeric: tabular-nums; }
+    #attendanceClock.closed { color: var(--red); background: var(--red-soft); border-color: var(--red-border); }
+    #app:not([data-role="admin"]) .admin-only, #app:not([data-role="teacher"]) .teacher-only { display: none; }
+    #app[data-role="teacher"] #classPanels { grid-template-columns: 1fr; }
+    #app[data-role="teacher"] #classFilters { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: .85rem; }
+    #classFilters select, .field select { min-width: 0; }
+    #editUserForm { margin-bottom: .9rem; }
+    #adminRosterBody .actions { white-space: normal; }
+    #adminRosterBody .actions .row { gap: .25rem; justify-content: flex-end; }
+    #adminRosterBody .actions .btn { white-space: nowrap; }
+    .btn:disabled { opacity: .55; cursor: default; }
 
     .excel-table th, .excel-table td { border: 1px solid var(--border); vertical-align: top; min-width: 120px; }
     .excel-table td.time-col { background: var(--surface-alt); font-weight: 600; color: var(--blue); white-space: nowrap; }
@@ -142,7 +180,7 @@
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 0.85rem; }
     .card { background: var(--surface-alt); border: 1px solid var(--red-border); border-radius: var(--radius-lg); padding: 0.7rem; display: flex; flex-direction: column; gap: 0.45rem; text-align: center; }
     .card.wrong-class { border-color: var(--amber-border); }
-    .card img { width: 100%; height: 135px; object-fit: cover; border-radius: var(--radius); background: var(--charcoal); }
+    .card img { width: 100%; height: 135px; object-fit: contain; border-radius: var(--radius); background: var(--charcoal); }
 
     #toasts { position: fixed; right: 1rem; bottom: 1rem; display: flex; flex-direction: column; gap: 0.45rem; z-index: 200; }
     .toast { background: var(--charcoal); color: var(--surface); font-size: 0.84rem; padding: 0.55rem 0.9rem; border-radius: var(--radius); }
@@ -158,22 +196,20 @@
       .app-shell { grid-template-columns: 1fr; }
       .sidebar { position: static; height: auto; }
       .nav-list { flex-direction: row; overflow-x: auto; }
-      .two, .three, .four { grid-template-columns: 1fr; }
+      .photo-layout, .two, .three, .four, #app[data-role="teacher"] #classFilters { grid-template-columns: 1fr !important; }
     }
   </style>
 </head>
 <body>
-  <!-- LOGIN SCREEN -->
   <div id="login-screen" class="auth-shell">
     <div class="auth-card">
       <div class="auth-header">
         <h1>Campus Face Attendance</h1>
-        <p class="muted">Sign in to open your role workspace</p>
       </div>
       <form id="login-form" onsubmit="event.preventDefault(); loginUser();">
         <label class="field">
           <span>Username</span>
-          <input id="login-user" name="username" required autocomplete="username" placeholder="admin or student username" />
+          <input id="login-user" name="username" required autocomplete="username" placeholder="Admin, teacher or student username" />
         </label>
         <label class="field">
           <span>Password</span>
@@ -182,16 +218,15 @@
         <button type="submit" class="btn primary" style="width:100%;">Sign in</button>
       </form>
       <div class="quick-fill">
-        <span class="quick-fill-label">Demo admin</span>
+        <span class="quick-fill-label">Demo accounts</span>
         <div class="quick-fill-row">
           <button type="button" class="text-chip" onclick="fillCreds('admin','admin123')">Admin</button>
-          <!-- STAFF DISABLED <button type="button" class="text-chip" onclick="fillCreds('prof.mehta','teacher123')">Teacher</button> -->
+          <button type="button" class="text-chip" onclick="fillCreds('prof.mehta','teacher123')">Teacher</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ROLE WORKSPACE SHELL -->
   <div id="app" class="app-shell" hidden>
     <aside class="sidebar">
       <div class="brand-box">
@@ -207,102 +242,103 @@
 
     <div class="content-area">
       <header class="topbar">
-        <div id="topbar-title" class="topbar-title">Workspace</div>
-        <div id="topbar-meta" class="topbar-meta">MCA &amp; MBA · DIV-A &amp; DIV-B</div>
+        <div id="topbar-title" class="topbar-title">Campus Face Attendance</div>
       </header>
 
       <main class="main-content">
-        <!-- ADMIN ONLY: CURRENT-TIME CLASS BY COURSE/DIV + MANUAL CAMERA ALLOTMENT + SCANNER -->
         <div id="view-admin-scanner" class="role-view" hidden>
           <div class="page-head">
             <div>
-              <h1>Start Class &amp; Monitoring</h1>
-              <p class="muted">Select Course (MCA/MBA) and Division (DIV-A/DIV-B) for current time, allot cameras manually, and monitor continuously.</p>
+              <h1 class="admin-only">Start Class &amp; Monitor</h1><h1 class="teacher-only">Class Attendance</h1>
             </div>
           </div>
-          <section class="panel">
-            <div class="panel-head"><h2>Schedule Custom Class (For Testing)</h2></div>
-            <div class="four" style="grid-template-columns: 1fr 1fr 1fr 1fr auto;">
-              <label class="field" style="margin:0;"><span>Class ID</span><input id="schedClassId" placeholder="MCA-A-TEST1" /></label>
-              <label class="field" style="margin:0;"><span>Course</span><select id="schedCourse"><option value="MCA">MCA</option><option value="MBA">MBA</option></select></label>
-              <label class="field" style="margin:0;"><span>Subject Name</span><input id="schedSubject" placeholder="Custom Test Lecture" /></label>
-              <label class="field" style="margin:0;"><span>Division</span><select id="schedDiv"><option value="DIV-A">DIV-A</option><option value="DIV-B">DIV-B</option></select></label>
-              <button type="button" class="btn primary" onclick="scheduleCustomClass()">Schedule</button>
-            </div>
-            <div class="four" style="grid-template-columns: 1fr 1fr 1fr 1fr; margin-top:0.65rem;">
-              <label class="field" style="margin:0;"><span>Day</span><select id="schedDay"><option value="Mon">Mon</option><option value="Tue">Tue</option><option value="Wed">Wed</option><option value="Thu">Thu</option><option value="Fri">Fri</option><option value="Sat">Sat</option><option value="Sun">Sun</option></select></label>
-              <label class="field" style="margin:0;"><span>Start Time</span><input id="schedStart" type="time" value="09:00" /></label>
-              <label class="field" style="margin:0;"><span>End Time</span><input id="schedEnd" type="time" value="10:30" /></label>
-              <label class="field" style="margin:0;"><span>Camera</span><select id="schedCamSelect"></select></label>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head"><h2>Live Cameras</h2><span class="muted">All cameras allotted to the selected class, while it is running</span></div>
+          <section id="cameraPanel" class="panel admin-only" hidden>
+            <div class="panel-head"><h2>Live Cameras</h2></div>
             <div class="feeds" id="feedGrid"></div>
           </section>
 
-          <div class="two">
+          <div class="two" id="classPanels">
             <section class="panel">
-              <div class="panel-head"><h2>Current Class &amp; Manual Camera Allotment</h2></div>
-              <div class="two">
+              <div class="panel-head"><h2>Class Details</h2>
+                <select class="admin-only" id="classMode" aria-label="Class list" onchange="loadCurrentTimeClasses()">
+                  <option value="now">Scheduled now</option>
+                  <option value="running">Running</option>
+                  <option value="reports">All classes · Reports</option>
+                </select>
+              </div>
+              <div id="classFilters">
+              <div id="courseFilters" class="three">
                 <label class="field">
                   <span>Course</span>
                   <select id="scanCourseSelect" onchange="loadCurrentTimeClasses()">
-                    <option value="ALL">All Courses</option>
-                    <option value="MCA" selected>MCA</option>
+                    <option value="ALL" selected>All Courses</option>
+                    <option value="MCA">MCA</option>
                     <option value="MBA">MBA</option>
                   </select>
                 </label>
                 <label class="field">
                   <span>Division</span>
                   <select id="scanDivSelect" onchange="loadCurrentTimeClasses()">
-                    <option value="ALL">All Divisions</option>
-                    <option value="DIV-A" selected>DIV-A</option>
+                    <option value="ALL" selected>All Divisions</option>
+                    <option value="DIV-A">DIV-A</option>
                     <option value="DIV-B">DIV-B</option>
+                  </select>
+                </label>
+                <label class="field"><span>Timetable day</span>
+                  <select id="scanDay" onchange="loadCurrentTimeClasses()">
+                    <option value="ALL">All days</option>
+                    <option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option>
+                    <option>Fri</option><option>Sat</option><option>Sun</option>
                   </select>
                 </label>
               </div>
 
               <label class="field">
-                <span>Class running now</span>
+                <span>Class</span>
                 <select id="activeClassSelect" onchange="onClassSelectionChange()"></select>
               </label>
 
+              <label class="field"><span>Class date</span><input type="date" id="reportDate" onchange="loadClassReport()" /></label>
+              </div>
+              <div id="classDetails" class="muted"></div>
+              <div class="admin-only" id="liveActions" hidden style="margin-top:.75rem;">
               <div class="two" style="align-items:end;">
                 <label class="field" style="margin:0;">
-                  <span>Allot Camera to This Class</span>
+                  <span>Camera</span>
                   <select id="allotCameraSelect"></select>
                 </label>
                 <button type="button" class="btn" onclick="allotCameraToCurrentClass()">Allot Camera</button>
               </div>
 
               <label class="field" style="margin-top:0.75rem;">
-                <span>Active Allotted Camera (recorded on session)</span>
+                <span>Session camera</span>
                 <select id="activeCameraSelect"></select>
               </label>
 
               <div class="row">
-                <button type="button" class="btn success" style="flex:1;" onclick="startClassSession()">Start Class</button>
-                <button type="button" class="btn" style="flex:1;" onclick="completeClassSession()">Complete Class</button>
+                <button type="button" class="btn success" style="flex:1;" id="startBtn" onclick="startClassSession()">Start Class</button>
+                <button type="button" class="btn" style="flex:1;" id="endBtn" onclick="completeClassSession()">Complete Class</button>
               </div>
-              <div id="sessionStatusBox" class="status-strip">Session: Not started yet.</div>
-              <div id="classCamerasBox" class="status-strip">Allotted Cameras: None allotted yet.</div>
+              </div>
+              <div id="attendanceClock" class="status-strip" hidden></div>
+              <div id="sessionStatusBox" class="status-strip" hidden></div>
+              <div id="classCamerasBox" class="status-strip admin-only">Allotted Cameras: None allotted yet.</div>
 
-              <label class="row" style="margin-top:0.6rem;"><input type="checkbox" id="markAbsentChk" style="width:auto;" /> Mark everyone not seen as ABSENT on Complete</label>
+              <div id="photoTimes" class="status-strip" hidden></div>
               <div id="monitorBox" class="status-strip">Monitoring: off</div>
             </section>
 
             <section class="panel">
               <div class="panel-head"><h2>Enrolled Class Roster</h2></div>
+              <div id="reportCounts" class="row" style="margin-bottom:.8rem;"></div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>User ID</th>
                       <th>Name</th>
-                      <th>Div</th>
                       <th>Status</th>
+                      <th>Marked at</th>
                       <th style="text-align:right;">Actions</th>
                     </tr>
                   </thead>
@@ -311,19 +347,100 @@
               </div>
             </section>
           </div>
+          <section class="panel">
+            <div class="panel-head"><h2>Wrong Class &amp; Unknown Faces</h2><span class="muted" id="flagCount"></span></div>
+            <div class="cards" id="unidGrid"></div>
+          </section>
+          <section class="panel teacher-only">
+            <div class="panel-head"><h2>Student Attendance History</h2></div>
+            <label class="field"><span>Student</span><select id="historyStudent" onchange="loadHistory()"></select></label>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Class</th><th>Class time</th><th>Marked at</th><th>Status</th></tr></thead>
+              <tbody id="historyBody"></tbody>
+            </table></div>
+          </section>
         </div>
 
-        <!-- ADMIN ONLY: CREATE STUDENT + UNIFIED USERS CRUD -->
+        <div id="view-timetable" class="role-view" hidden>
+          <div class="page-head">
+            <h1>Timetable</h1>
+            <button class="btn primary" id="addClassBtn" onclick="editSlot()">Add Class</button>
+          </div>
+          <form id="slotForm" class="panel" hidden onsubmit="event.preventDefault(); saveTimetableSlot()">
+            <div class="panel-head"><h2 id="slotTitle">Add Class</h2></div>
+            <div class="three">
+              <label class="field"><span>Class ID</span><input required maxlength="64" id="schedClassId"></label>
+              <label class="field"><span>Subject</span><input required id="schedSubject"></label>
+              <label class="field"><span>Teacher</span><select id="schedTeacher"></select></label>
+            </div>
+            <div class="three">
+              <label class="field"><span>Course</span><select id="schedCourse"></select></label>
+              <label class="field"><span>Division</span><select id="schedDiv"></select></label>
+              <label class="field"><span>Primary camera</span><select id="schedCamSelect"></select></label>
+            </div>
+            <div class="row" id="schedDays"></div>
+            <div class="three" style="margin-top:1rem;">
+              <label class="field"><span>Start</span><input type="time" required id="schedStart" oninput="previewWindow()"></label>
+              <label class="field"><span>End</span><input type="time" required id="schedEnd" oninput="previewWindow()"></label>
+              <label class="field"><span>Camera attendance</span><output id="windowPreview"></output></label>
+            </div>
+            <div class="row">
+              <button type="submit" id="saveSlot" class="btn success">Save Class</button>
+              <button type="button" class="btn" onclick="$('#slotForm').hidden=true">Cancel</button>
+            </div>
+          </form>
+          <section class="panel">
+            <div class="two">
+              <label class="field"><span>Day</span><select id="ttDay" onchange="renderTimetable()">
+                <option value="">All days</option><option>Mon</option><option>Tue</option><option>Wed</option>
+                <option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option>
+              </select></label>
+              <label class="field"><span>Search</span><input id="ttSearch" type="search" oninput="renderTimetable()" placeholder="Class ID, subject, division or teacher"></label>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Teacher</th><th>Camera</th><th></th></tr></thead>
+              <tbody id="ttRows"></tbody>
+            </table></div>
+          </section>
+        </div>
+
+
+        <div id="view-photo" class="role-view" hidden>
+          <div class="page-head"><div><h1>Group Photo Attendance</h1>
+          </div></div>
+          <div class="photo-layout">
+          <form class="panel" onsubmit="event.preventDefault(); submitGroupPhoto()">
+            <div class="panel-head"><h2>Upload a photo</h2></div>
+            <label class="field"><span>Previous classes</span>
+              <select id="photoPrevious" onchange="choosePreviousClass()"><option value="">Choose a saved class or set the details below</option></select>
+            </label>
+            <label class="field"><span>Class</span><select required id="photoClass" onchange="changePhotoClass()"></select></label>
+            <label class="field"><span>Class date (today or earlier)</span><input required type="date" id="photoDate" onchange="changePhotoClass()" /></label>
+            <label class="field"><span>Group photo (JPG or PNG, up to 10 MB)</span>
+              <input type="file" required id="photoFile" accept="image/jpeg,image/png" /></label>
+            <label class="row"><input type="checkbox" id="photoAbsent" style="width:auto;" /> Mark remaining unmarked students absent</label>
+            <button type="submit" id="processPhoto" class="btn success">Mark Attendance</button>
+            <div id="photoResult" class="status-strip" hidden></div>
+          </form>
+          <section class="panel" id="photoReport">
+            <div class="panel-head"><h2>Class Attendance</h2>
+              <button class="btn small" type="button" onclick="loadPhotoReport()">Refresh</button>
+            </div>
+            <div id="photoInfo" class="muted"></div>
+            <div id="photoRoster"></div>
+          </section>
+          </div>
+        </div>
+
         <div id="view-students" class="role-view" hidden>
           <div class="page-head">
             <div>
-              <h1>Students &amp; Unified Users CRUD</h1>
-              <p class="muted">Create student credentials + link face via photo upload or a live camera.</p>
+              <h1>Students &amp; Users</h1>
             </div>
           </div>
           <div class="two">
             <section class="panel">
-              <div class="panel-head"><h2>Create Student Account &amp; Link Face</h2></div>
+              <div class="panel-head"><h2>Register Student</h2></div>
               <label class="field"><span>Student User ID</span><input id="sId" placeholder="e.g., STU-MCA-01" /></label>
               <label class="field"><span>Student Full Name</span><input id="sName" placeholder="Full Name" /></label>
               <div class="two">
@@ -340,7 +457,6 @@
                   <select id="sDiv"><option value="DIV-A">DIV-A</option><option value="DIV-B">DIV-B</option></select>
                 </label>
               </div>
-              <div class="status-strip">Classes for the selected <b>Course</b> &amp; <b>Division</b> are allocated automatically.</div>
               <label class="field">
                 <span>Face Capture Mode</span>
                 <select id="regModeSelect" onchange="toggleRegMode()">
@@ -359,11 +475,26 @@
                 </div>
                 <div class="feed" style="margin-top:0.5rem;"><div class="feed-body" id="regPreview">Camera is off</div></div>
               </div>
-              <button type="button" class="btn warn" style="width:100%; margin-top:0.5rem;" onclick="registerStudent()">Create &amp; Link Student</button>
+              <button type="button" class="btn warn" style="width:100%; margin-top:0.5rem;" id="registerBtn" onclick="registerStudent()">Register Student</button>
             </section>
 
             <section class="panel">
-              <div class="panel-head"><h2>Unified Users Table</h2></div>
+              <div class="panel-head"><h2>Users</h2></div>
+              <form id="editUserForm" class="status-strip" hidden onsubmit="event.preventDefault(); saveUser()">
+                <div class="panel-head"><h2 id="editTitle">Edit student</h2><span class="muted" id="editId"></span></div>
+                <div class="two">
+                  <label class="field"><span>Full name</span><input id="editName" required /></label>
+                  <label class="field"><span>Username</span><input id="editUsername" required autocomplete="off" /></label>
+                  <label class="field"><span>Course / Department</span><input id="editDept" list="courseChoices" required /></label>
+                  <label class="field" id="editDivisionField"><span>Division</span><input id="editDivision" list="divChoices" /></label>
+                </div>
+                <datalist id="courseChoices"><option value="MCA"><option value="MBA"></datalist>
+                <datalist id="divChoices"><option value="DIV-A"><option value="DIV-B"></datalist>
+                <div class="row">
+                  <button class="btn success">Save Changes</button>
+                  <button type="button" class="btn" onclick="closeEditor()">Cancel</button>
+                </div>
+              </form>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -373,7 +504,7 @@
                       <th>Name</th>
                       <th>Role</th>
                       <th>Course / Div</th>
-                      <th style="text-align:right;">CRUD</th>
+                      <th style="text-align:right;">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="usersBody"></tbody>
@@ -383,20 +514,9 @@
           </div>
         </div>
 
-        <!-- ADMIN ONLY: UNIDENTIFIED QUEUE -->
-        <div id="view-review" class="role-view" hidden>
-          <div class="page-head">
-            <div><h1>Unidentified Detections</h1></div>
-          </div>
-          <section class="panel">
-            <div class="cards" id="unidGrid"></div>
-          </section>
-        </div>
-
-        <!-- ADMIN ONLY: CAMERAS CRUD -->
         <div id="view-cameras" class="role-view" hidden>
           <div class="page-head">
-            <div><h1>Cameras CRUD</h1></div>
+            <div><h1>Cameras</h1></div>
           </div>
           <section class="panel">
             <div class="four" style="margin-bottom:0.85rem;">
@@ -422,7 +542,7 @@
         </div>
 
         <div id="view-tables" class="role-view" hidden>
-          <div class="page-head"><div><h1>Database Tables</h1><p class="muted">Add, view, edit and delete rows. Deleting a parent row also deletes its linked rows.</p></div></div>
+          <div class="page-head"><div><h1>Database Tables</h1></div></div>
           <section class="panel">
             <div class="row" style="margin-bottom:0.85rem;">
               <select id="tableSelect" style="max-width:240px;" onchange="loadTable()"></select>
@@ -434,69 +554,20 @@
           </section>
         </div>
 
-        <!-- TEACHER ONLY: MANUAL ATTENDANCE OVERRIDE + OWN ATTENDANCE (NO CAMERA / NO SCANNER) -->
-        <!-- STAFF DISABLED
-        <div id="view-teacher" class="role-view" hidden>
-          <div class="page-head">
-            <div>
-              <h1>Teacher Workspace — Manual Attendance Override</h1>
-              <p class="muted">Override student attendance (PRESENT / ABSENT / UNMARKED) and view your own attendance records.</p>
-            </div>
-          </div>
-
-          <section class="panel">
-            <div class="panel-head"><h2>Select Class to Override Student Attendance</h2></div>
-            <label class="field">
-              <span>Scheduled Class</span>
-              <select id="teacherClassSelect" onchange="loadTeacherRoster()"></select>
-            </label>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Student ID</th>
-                    <th>Name</th>
-                    <th>Div</th>
-                    <th>Current Status</th>
-                    <th style="text-align:right;">Manual Override</th>
-                  </tr>
-                </thead>
-                <tbody id="teacherRosterBody"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head"><h2>My Own Attendance</h2></div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Class</th>
-                    <th>Status</th>
-                    <th>Marked At</th>
-                  </tr>
-                </thead>
-                <tbody id="teacherOwnAttendanceBody"></tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-        -->
-
-        <!-- STUDENT ONLY: COURSE & DIV FILTER + EXCEL TIMETABLE + COMPLETED CLASS ATTENDANCE -->
         <div id="view-student" class="role-view" hidden>
           <div class="page-head">
             <div>
               <h1>Student Portal</h1>
-              <p class="muted">Your timetable and attendance.</p>
             </div>
           </div>
 
           <section class="panel">
             <div id="myClassLabel" class="status-strip"></div>
 
+            <section id="warningPanel" hidden>
+              <h3 style="margin-top:1.15rem;">Wrong-class warnings</h3>
+              <div id="warningList"></div>
+            </section>
             <h3 style="margin-top:1.15rem;">My Attendance</h3>
             <div class="table-wrap" style="margin-top:0.5rem;">
               <table>
@@ -505,7 +576,7 @@
               </table>
             </div>
 
-            <h3 style="margin-top:1.25rem;">My Timetable (Break 12:30-13:30)</h3>
+            <h3 style="margin-top:1.25rem;">My Timetable</h3>
             <div class="table-wrap" style="margin-top:0.5rem;">
               <table class="excel-table">
                 <thead><tr><th>Time Slot</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr></thead>
@@ -554,14 +625,14 @@
     const out = await res.json().catch(() => ({ message: "Server error" }));
     if (!res.ok) {
       if (res.status === 401 && currentUser) logoutUser();
-      toast(out.message || "Request failed", true);
-      throw new Error(out.message);
+      throw new Error(out.message || "Request failed");
     }
     return out;
   }
 
-  // api() already shows the message as a toast
-  window.addEventListener("unhandledrejection", (e) => e.preventDefault());
+  window.addEventListener("unhandledrejection", (event) => {
+    toast(event.reason?.message || "Request failed. Please try again.", true);
+  });
 
   function pill(st) {
     const k = String(st || "UNMARKED").toLowerCase();
@@ -575,11 +646,11 @@
 
   function logoutUser() {
     currentUser = null;
-    fetch("/api/logout", { method: "POST" });
     stopFeeds();
     stopLivePreview();
     $("#app").hidden = true;
     $("#login-screen").hidden = false;
+    fetch("/api/logout", {method:"POST"}).finally(() => location.reload());
   }
 
   function renderRoleSidebar(role) {
@@ -587,37 +658,41 @@
     if (role === "student") {
       nav.innerHTML = `<button type="button" class="nav-btn active" data-view="student" onclick="openRoleView('student')">My Attendance &amp; Timetable</button>`;
       openRoleView("student");
-    /* STAFF DISABLED
     } else if (role === "teacher") {
-      nav.innerHTML = `<button type="button" class="nav-btn active" data-view="teacher" onclick="openRoleView('teacher')">Attendance Override &amp; Mine</button>`;
-      openRoleView("teacher");
-    */
+      nav.innerHTML = `<button type="button" class="nav-btn active" data-view="admin-scanner" onclick="openRoleView('admin-scanner')">Class Attendance</button>`;
+      openRoleView("admin-scanner");
     } else {
       nav.innerHTML = `
         <button type="button" class="nav-btn active" data-view="admin-scanner" onclick="openRoleView('admin-scanner')">Start Class &amp; Monitor</button>
-        <button type="button" class="nav-btn" data-view="students" onclick="openRoleView('students')">Students &amp; Users CRUD</button>
-        <button type="button" class="nav-btn" data-view="review" onclick="openRoleView('review')">Unidentified Queue</button>
-        <button type="button" class="nav-btn" data-view="cameras" onclick="openRoleView('cameras')">Cameras CRUD</button>
-        <button type="button" class="nav-btn" data-view="tables" onclick="openRoleView('tables')">All Tables CRUD</button>
+        <button type="button" class="nav-btn" data-view="timetable" onclick="openRoleView('timetable')">Timetable</button>
+        <button type="button" class="nav-btn" data-view="students" onclick="openRoleView('students')">Students &amp; Users</button>
+        <button type="button" class="nav-btn" data-view="photo" onclick="openRoleView('photo')">Group Photo Attendance</button>
+        <button type="button" class="nav-btn" data-view="cameras" onclick="openRoleView('cameras')">Cameras</button>
+        <button type="button" class="nav-btn" data-view="tables" onclick="openRoleView('tables')">Database Tables</button>
       `;
       openRoleView("admin-scanner");
     }
   }
 
-  function openRoleView(viewName) {
+  function openRoleView(viewName, preferred) {
     document.querySelectorAll(".role-view").forEach((el) => { el.hidden = true; });
     const target = $(`#view-${viewName}`);
     if (target) target.hidden = false;
     document.querySelectorAll("#nav-list .nav-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === viewName);
     });
-    if (viewName !== "admin-scanner") stopFeeds();
+    if (viewName !== "admin-scanner") { ++classRequest; stopFeeds(); selectedReport = ""; ++reportRequest; }
     if (viewName !== "students") stopLivePreview();
-    if (currentUser?.role === "admin") {
-      if (viewName === "tables") initTables();
-      else loadInitialData().then(() => { if (viewName === "review") loadReviewQueue(); });
+    if (viewName !== "students") closeEditor();
+    if (viewName === "timetable") $("#slotForm").hidden = true;
+    if (viewName === "admin-scanner" && isAdmin() && !preferred) {
+      $("#classMode").value = "now";
+      preferred = lastSavedClass;
+      lastSavedClass = "";
     }
-    $("#topbar-title").textContent = `${(currentUser?.role || "user").toUpperCase()} Workspace`;
+    if (viewName === "tables") initTables();
+    else loadInitialData(preferred);
+    $("#topbar-title").textContent = "Campus Face Attendance";
   }
 
   async function loginUser() {
@@ -641,9 +716,10 @@
     $("#role-chip").textContent = `${currentUser.role} account`;
 
     $("#login-pass").value = "";
-    if (currentUser.role !== "admin") await loadInitialData();
+    $("#app").dataset.role = currentUser.role;
+    $("#reportDate").value = $("#reportDate").max = $("#photoDate").value = $("#photoDate").max = today();
     renderRoleSidebar(currentUser.role);
-    toast(`Signed in as ${currentUser.username}`);
+
   }
 
   function populateAllottedCamerasForClass(classId) {
@@ -652,6 +728,10 @@
     const allottedIds = (slot && Array.isArray(slot.assigned_cameras)) ? slot.assigned_cameras : [];
 
     const camSel = $("#activeCameraSelect");
+    const signature = JSON.stringify([classId, allottedIds, camerasCache.map(c => [c.camera_id, c.name])]);
+    if (camSel.cameraKey === signature) return;
+    camSel.cameraKey = signature;
+    const prev = camSel.value;
     camSel.innerHTML = "";
     if (!allottedIds.length) camSel.add(new Option("No camera allotted", ""));
     allottedIds.forEach((cid) => {
@@ -659,38 +739,379 @@
       camSel.add(new Option(cam ? `${cam.camera_id} (${cam.name})` : cid, cid));
     });
 
+    if (allottedIds.includes(prev)) camSel.value = prev;
     $("#classCamerasBox").innerHTML = allottedIds.length
-      ? `Allotted Cameras for <b>${esc(classId)}</b>: ${esc(allottedIds.join(", "))}`
-      : `Allotted Cameras for <b>${esc(classId)}</b>: None allotted yet — select a camera above and click <b>Allot Camera</b>.`;
+      ? `Cameras · ${esc(allottedIds.join(", "))}`
+      : "No camera assigned";
   }
 
+  let reportRequest = 0;
+  let historyRequest = 0;
+  let lastSavedClass = "";
   let classRequest = 0;
-  async function loadCurrentTimeClasses() {
-    const request = ++classRequest;
-    const course = encodeURIComponent($("#scanCourseSelect").value || "MCA");
-    const div = encodeURIComponent($("#scanDivSelect").value || "DIV-A");
-    const classSel = $("#activeClassSelect");
-    const previous = classSel.value;
-    const data = await api(`/api/active_classes?course=${course}&division=${div}`);
-    if (request !== classRequest) return;
-    currentTimeClassesCache = data.classes || [];
-
-    classSel.innerHTML = "";
-    currentTimeClassesCache.forEach((c) => {
-      classSel.add(new Option(`${c.class_id} | ${c.days} ${c.start_time}-${c.end_time} | ${c.name}`, c.class_id));
-    });
-    if (currentTimeClassesCache.some((c) => c.class_id === previous)) classSel.value = previous;
-    if (!currentTimeClassesCache.length) classSel.add(new Option(`No class right now (${data.day} ${data.time})`, ""));
-
-    const allotSel = $("#allotCameraSelect");
-    const prevCam = allotSel.value;
-    allotSel.innerHTML = "";
-    camerasCache.forEach((cam) => allotSel.add(new Option(`${cam.camera_id} (${cam.name})`, cam.camera_id)));
-    if (camerasCache.some((c) => c.camera_id === prevCam)) allotSel.value = prevCam;
-
-    populateAllottedCamerasForClass(classSel.value);
-    await loadClassReport();
+  let selectedReport = "";
+  let userRows = [];
+  const isAdmin = () => currentUser?.role === "admin";
+  function today() {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
   }
+
+  function setClassOptions(select, classes, selected, current = new Set()) {
+    const signature = JSON.stringify([classes.map(c => [c.class_id,c.days,c.start_time,c.end_time,c.name]), [...current]]);
+    if (select.classListKey === signature) {
+      if (classes.some(c => c.class_id === selected)) select.value = selected;
+      return;
+    }
+    select.classListKey = signature;
+    select.replaceChildren();
+    for (const c of classes) {
+      const label = `${current.has(c.class_id) ? "Now · " : ""}${c.class_id} | ${c.days} ${c.start_time}–${c.end_time} | ${c.name}`;
+      select.add(new Option(label, c.class_id));
+    }
+    if (classes.some(c => c.class_id === selected)) select.value = selected;
+    if (!classes.length) select.add(new Option("No matching classes", ""));
+  }
+
+  async function loadCurrentTimeClasses(preferred, followRunning = false) {
+    const request = ++classRequest;
+    const course = $("#scanCourseSelect").value;
+    const div = $("#scanDivSelect").value;
+    const sel = $("#activeClassSelect");
+    let mode = isAdmin() ? $("#classMode").value : "reports";
+    const reports = mode === "reports";
+    $("#courseFilters").className = reports ? "three" : "two";
+    $("#scanDay").closest("label").hidden = !reports;
+    $("#reportDate").closest("label").hidden = !reports;
+    if (!reports) $("#reportDate").value = today();
+    const day = reports ? $("#scanDay").value : "ALL";
+    const matchesDay = c => day === "ALL" || c.days.split(",").some(d => d.trim() === day);
+    const all = allTimetableCache.filter(c => matchesDay(c) && (course === "ALL" || c.course_code === course)
+      && (div === "ALL" || c.div_code === div));
+    const active = await api(`/api/active_classes?course=${encodeURIComponent(course)}&division=${encodeURIComponent(div)}`);
+    if (request !== classRequest || !currentUser || $("#view-admin-scanner").hidden) return;
+    const current = new Set(active.classes.map(c=>c.class_id));
+    if (followRunning && mode === "now" && !current.has(sel.value)
+        && active.running.some(c => c.class_id === sel.value)) {
+      mode = $("#classMode").value = "running";
+    }
+    currentTimeClassesCache = mode === "running" ? active.running : active.classes;
+    const choices = reports ? all : currentTimeClassesCache;
+    const previousId = preferred || sel.value;
+    setClassOptions(sel, choices, previousId, reports ? current : new Set());
+    if (!choices.length) sel.options[0].textContent = mode === "now" ? "No classes scheduled now" :
+      mode === "running" ? "No running classes" : "No matching classes";
+    $("#classMode").options[1].textContent = "Running (" + active.running.length + ")";
+    if (isAdmin()) {
+      const allot = $("#allotCameraSelect");
+      const previous = allot.value;
+      const signature = JSON.stringify(camerasCache.map(c => [c.camera_id,c.name]));
+      if (allot.cameraKey !== signature) {
+        allot.cameraKey = signature;
+        allot.replaceChildren();
+        camerasCache.forEach(c => allot.add(new Option(`${c.camera_id} (${c.name})`, c.camera_id)));
+        if (camerasCache.some(c => c.camera_id === previous)) allot.value = previous;
+      }
+    }
+    await onClassSelectionChange();
+  }
+
+  async function refreshTimetable(preferred) {
+    const request = classRequest;
+    const data = await api("/api/timetable");
+    if (request !== classRequest || $("#view-admin-scanner").hidden) return;
+    allTimetableCache = data;
+    await loadCurrentTimeClasses(preferred, true);
+  }
+
+  async function loadHistory() {
+    const request = ++historyRequest;
+    const uid = $("#historyStudent").value;
+    const body = $("#historyBody");
+    if (!uid) { body.innerHTML = ""; return; }
+    const rows = await api(`/api/student_records/${encodeURIComponent(uid)}`);
+    if (request !== historyRequest || currentUser?.role !== "teacher") return;
+    body.innerHTML = rows.map(r => `<tr><td>${esc(r.date)}</td><td><b>${esc(r.class_id)}</b> · ${esc(r.subject)}</td>
+      <td>${esc(r.start_time)}–${esc(r.end_time)}</td><td>${esc(r.marked_at)}</td><td>${r.no_record ? '<span class="pill neutral">No record</span>' : pill(r.status)}</td></tr>`).join("")
+      || '<tr><td colspan="5" class="muted">No records</td></tr>';
+  }
+
+  function updateResults(selector, html) {
+    const target = $(selector);
+    if (!target.childNodes.length || target.lastContent !== html) {
+      target.innerHTML = html;
+      target.lastContent = html;
+    }
+  }
+
+  let activeWindow = null;
+  function renderClock() {
+    if (!activeWindow || $("#view-admin-scanner").hidden) return;
+    const box = $("#attendanceClock");
+    const left = Math.max(0, Math.ceil((activeWindow.until - performance.now()) / 1000));
+    box.hidden = activeWindow.state !== "open" || !left;
+    if (box.hidden) return;
+    const label = String(Math.floor(left / 60)).padStart(2,"0") + ":" + String(left % 60).padStart(2,"0");
+    box.classList.add("scanning-on");
+    box.textContent = "Camera attendance · " + label;
+  }
+  setInterval(renderClock, 500);
+
+  async function loadClassReport() {
+    const request = ++reportRequest;
+    const cid = $("#activeClassSelect").value;
+    const mode = isAdmin() ? $("#classMode").value : "reports";
+    const date = $("#reportDate").validity.valid ? $("#reportDate").value : "";
+    const key = JSON.stringify([cid, date]);
+    if (selectedReport !== key || !cid || !date) {
+      selectedReport = key;
+      pendingDelete = null;
+      stopFeeds();
+      for (const id of ["adminRosterBody","unidGrid","reportCounts","flagCount","classDetails","monitorBox","photoTimes"]) {
+        $("#" + id).replaceChildren();
+      }
+      $("#photoTimes").hidden = true;
+
+      $("#startBtn").disabled = $("#endBtn").disabled = true;
+      $("#liveActions").hidden = $("#cameraPanel").hidden = $("#classCamerasBox").hidden = true;
+      $("#sessionStatusBox").hidden = $("#monitorBox").hidden = true;
+      activeWindow = null;
+      $("#attendanceClock").hidden = true;
+    }
+    if (!cid || !date) return;
+    const data = await api(`/api/class_report/${encodeURIComponent(cid)}?date=${encodeURIComponent(date)}`);
+    if (request !== reportRequest || !currentUser || $("#view-admin-scanner").hidden) return;
+    const slot = allTimetableCache.find(c => c.class_id === cid);
+    $("#classDetails").textContent = slot ? [slot.name, slot.teacher_name, slot.days, slot.start_time + "–" + slot.end_time].filter(Boolean).join(" · ") : cid;
+    const live = isAdmin() && mode !== "reports";
+    $("#liveActions").hidden = $("#classCamerasBox").hidden = !live;
+    $("#cameraPanel").hidden = !live || !data.assigned_cameras.length;
+    $("#sessionStatusBox").hidden = !data.session;
+    $("#monitorBox").hidden = data.session?.status !== "ACTIVE";
+    if (data.run) $("#classDetails").textContent = [data.run.subject, data.run.start_time+"–"+data.run.end_time].join(" · ");
+    const session = data.session;
+    const running = session?.status === "ACTIVE" && date === today();
+    activeWindow = {...data.window, running, until: performance.now() + data.window.remaining * 1000};
+    $("#startBtn").hidden = mode !== "now";
+    $("#startBtn").disabled = !data.scheduled_now || running || session?.status === "COMPLETED" || date !== today();
+    $("#endBtn").disabled = !running;
+
+    $("#sessionStatusBox").textContent = session
+      ? data.sessions.map(s => [s.status, "Started " + s.started_at.slice(11), s.ended_at && "Ended " + s.ended_at.slice(11)].filter(Boolean).join(" · ")).join(" / ")
+      : "No camera session for " + date;
+    $("#photoTimes").hidden = !data.photos.length;
+    $("#photoTimes").textContent = data.photos.map(p => `Group photo · ${p.uploaded_at} · ${p.face_count} face(s)`).join(" / ");
+    if (live && data.assigned_cameras.length) renderFeeds(cid, data.assigned_cameras, session);
+    else stopFeeds();
+    const box = $("#monitorBox");
+    box.classList.toggle("scanning-on", running);
+    box.textContent = !running ? "Monitoring off"
+      : !data.assigned_cameras.some(c => c.enabled) ? "No enabled cameras"
+      : !data.monitor ? "Monitoring starting…"
+      : `Last check ${data.monitor.last_check || "—"} · ` +
+        Object.entries(data.monitor.cameras).map(([c, t]) => `${c} · ${t}`).join(" · ");
+    const counts = {PRESENT:0, ABSENT:0, UNMARKED:0};
+    const methods = {face:"Camera", group_photo:"Group photo", photo_absent:"Group photo", auto_close:"Class end", manual:"Manual", manual_edit:"Manual", manual_teacher:"Teacher", manual_photo:"Photo correction", auto_timeout:"Timer"};
+    liveRoster = data.roster;
+    const rows = data.roster.map((r, index) => {
+      if (r.no_record) counts["NO RECORD"] = (counts["NO RECORD"] || 0) + 1;
+      else counts[r.status]++;
+      const action = `<td class="actions" data-index="${index}">
+        <div class="row" ${pendingDelete && pendingDelete === r.attendance_id ? "hidden" : ""}>
+          <button type="button" class="btn small" data-mark="PRESENT">Present</button>
+          <button type="button" class="btn small" data-mark="ABSENT">Absent</button>
+          ${r.attendance_id ? '<button type="button" class="btn small danger" data-mark="confirm">Delete</button>' : ""}
+        </div>
+        <div class="row" ${pendingDelete && pendingDelete === r.attendance_id ? "" : "hidden"}>
+          <button type="button" class="btn small" data-mark="cancel">Cancel</button>
+          <button type="button" class="btn small danger" data-mark="DELETE">Confirm delete</button>
+        </div></td>`;
+      const clock = t => t?.startsWith(date) ? t.slice(11) : t;
+      const time = clock(r.timestamp) || "—";
+      const seen = r.first_seen ? "Identified " + clock(r.first_seen) +
+        (r.last_seen === r.first_seen ? "" : " – " + clock(r.last_seen)) : "";
+      return `<tr><td>${esc(r.user_id)}</td><td><b>${esc(r.name)}</b><div class="muted">${esc(r.div_code)}</div></td>
+        <td>${r.no_record ? '<span class="pill neutral">No record</span>' : pill(r.status)}</td><td>${esc(time)}<div class="muted">${esc(methods[r.method] || r.method)}</div><div class="muted">${esc(seen)}</div></td>${action}</tr>`;
+    });
+    updateResults("#adminRosterBody", rows.join("") || '<tr><td colspan="5" class="muted">No enrolled students.</td></tr>');
+    renderClock();
+    $("#reportCounts").innerHTML = Object.entries(counts).map(([s,n]) => `<span class="pill ${s.toLowerCase()}">${n} ${s.toLowerCase()}</span>`).join("");
+    const identified = data.roster.filter(r => r.first_seen).length;
+    $("#reportCounts").insertAdjacentHTML("beforeend", '<span class="pill neutral">' + identified + ' identified</span>');
+    const wrong = data.unidentified.filter(f => f.label === "Wrong class").length;
+    $("#flagCount").textContent = `${wrong} wrong class · ${data.unidentified.length - wrong} unknown`;
+    updateResults("#unidGrid", flagCards(data.unidentified, true));
+  }
+
+  function flagCards(flags, allowDismiss = false) {
+    return flags.map(f => {
+      const src = f.crop?.startsWith("data:image/jpeg;base64,") ? f.crop :
+        f.snapshot?.startsWith("/static/captured/") ? f.snapshot : "";
+      return `<div class="card ${f.user_id ? "wrong-class" : ""}">
+        ${src ? `<img loading="lazy" src="${esc(src)}" alt="${esc(f.label)}" />` : ""}
+        <b>${esc(f.label)}</b>
+        ${f.student_name ? `<div>${esc(f.student_name)} · ${esc(f.user_id)}</div>` : ""}
+        <div class="muted">${esc(f.timestamp)} · ${esc(f.camera_id || "Group photo")}</div>
+        ${allowDismiss && isAdmin() ? `<button class="btn small danger" onclick="deleteReviewItem(${j(f.review_id)})">Dismiss</button>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  let photoRequest = 0;
+  let previousClasses = [];
+
+  async function listPreviousClasses() {
+    const previous = $("#photoPrevious");
+    const rows = await api("/api/class_dates");
+    if (!isAdmin() || $("#view-photo").hidden) return;
+    previousClasses = rows.filter(r => r.date <= today());
+    previous.replaceChildren(new Option("Choose a saved class or set the details below",""));
+    previousClasses.forEach((r,i) => {
+      const slot = allTimetableCache.find(c => c.class_id === r.class_id);
+      previous.add(new Option(`${r.date} · ${r.class_id} · ${slot?.course_name || ""}`, String(i)));
+    });
+  }
+
+  function choosePreviousClass() {
+    const selected = previousClasses[$("#photoPrevious").value];
+    if (!selected) return;
+    $("#photoClass").value = selected.class_id;
+    $("#photoDate").value = selected.date;
+    $("#photoResult").hidden = true;
+    loadPhotoReport();
+  }
+
+  function changePhotoClass() {
+    $("#photoPrevious").value = "";
+    $("#photoResult").hidden = true;
+    loadPhotoReport();
+  }
+
+  async function loadPhotoReport() {
+    const request = ++photoRequest;
+    const cid = $("#photoClass").value;
+    const date = $("#photoDate").value;
+    const info = $("#photoInfo");
+    const panel = $("#photoRoster");
+    panel.replaceChildren();
+    if (!cid || !date || !$("#photoDate").validity.valid) {
+      info.textContent = "";
+      return;
+    }
+    info.textContent = "Loading…";
+    const report = await api(`/api/class_report/${encodeURIComponent(cid)}?date=${encodeURIComponent(date)}`);
+    if (request !== photoRequest || !isAdmin() || $("#view-photo").hidden) return;
+    const slot = allTimetableCache.find(c => c.class_id === cid);
+    const times = report.run || slot;
+    info.textContent = [date, cid, report.run?.subject || slot?.name, times && times.start_time+"–"+times.end_time].filter(Boolean).join(" · ");
+    const byStatus = status => report.roster.filter(r => (r.no_record ? "MISSING" : r.status) === status);
+    const wrong = report.unidentified.filter(r => r.label === "Wrong class");
+    const unknown = report.unidentified.filter(r => r.label === "Unknown");
+    const editable = report.photos.length > 0;
+    const section = (title, status) => {
+      const rows = byStatus(status);
+      const list = rows.map(r => `<tr data-student="${esc(r.user_id)}">
+        <td><b>${esc(r.name)}</b><div class="muted">${esc(r.user_id)}</div></td>
+        <td class="muted">${esc(r.timestamp || "—")}</td>
+        ${editable ? `<td>
+          <div class="mark-buttons">
+            <button type="button" class="btn small present" data-action="PRESENT" ${status === "PRESENT" ? "disabled" : ""}>Present</button>
+            <button type="button" class="btn small absent" data-action="ABSENT" ${status === "ABSENT" ? "disabled" : ""}>Absent</button>
+            ${r.attendance_id ? '<button type="button" class="btn small danger" data-action="confirm">Delete</button>' : ""}
+          </div>
+          <div class="confirm-delete" hidden>
+            Delete this mark for ${esc(date)}?
+            <div class="mark-buttons">
+              <button type="button" class="btn small" data-action="cancel">Cancel</button>
+              <button type="button" class="btn small danger" data-action="DELETE">Confirm delete</button>
+            </div>
+          </div>
+        </td>` : ""}</tr>`).join("");
+      return `<h3>${title} (${rows.length})</h3>${list ? `<div class="table-wrap"><table>
+        <thead><tr><th>Student</th><th>Marked at</th>${editable ? '<th style="text-align:right;">Actions</th>' : ''}</tr></thead>
+        <tbody>${list}</tbody></table></div>` : '<span class="muted">None</span>'}`;
+    };
+    panel.innerHTML = `<div class="status-strip">${byStatus("PRESENT").length} present · ${byStatus("ABSENT").length} absent ·
+      ${byStatus("UNMARKED").length} unmarked · ${byStatus("MISSING").length ? byStatus("MISSING").length + " no record · " : ""}${unknown.length} unknown · ${wrong.length} unexpected</div>
+      ${section("Present","PRESENT")}${section("Absent","ABSENT")}
+      ${byStatus("UNMARKED").length ? section("Unmarked","UNMARKED") : ""}
+      ${byStatus("MISSING").length ? section("No record","MISSING") : ""}
+      <h3>Unknown (${unknown.length})</h3><div class="cards">${flagCards(unknown) || '<span class="muted">None</span>'}</div>
+      <h3>Not expected in class (${wrong.length})</h3><div class="cards">${flagCards(wrong) || '<span class="muted">None</span>'}</div>`;
+    panel.onclick = async event => {
+      const button = event.target.closest("button[data-action]");
+      if (!button || button.disabled || request !== photoRequest || $("#processPhoto").disabled) return;
+      const action = button.dataset.action;
+      const cell = button.closest("td");
+      if (action === "confirm" || action === "cancel") {
+        cell.querySelector(".mark-buttons").hidden = action === "confirm";
+        cell.querySelector(".confirm-delete").hidden = action !== "confirm";
+        return;
+      }
+      const uid = button.closest("tr").dataset.student;
+      const row = report.roster.find(r => r.user_id === uid);
+      const previous = row.attendance_id ? [row.attendance_id, row.status, row.method, row.timestamp] : null;
+      const controls = [...panel.querySelectorAll("button:enabled"), $("#processPhoto")];
+      controls.forEach(b => b.disabled = true);
+      try {
+        await api("/api/group_photo/mark", "POST", {
+          class_id: cid, date, student_user_id: uid, action, previous
+        });
+        if (request !== photoRequest || $("#view-photo").hidden) return;
+        $("#photoResult").hidden = true;
+        toast(action === "DELETE" ? `Attendance deleted for ${row.name}` : `${row.name} marked ${action.toLowerCase()}`);
+        await loadPhotoReport();
+      } finally {
+        controls.forEach(b => b.disabled = false);
+      }
+    };
+  }
+
+  function readPhoto(file) {
+    if (!file || file.size > 10*1024*1024) throw new Error("Select a photo up to 10 MB.");
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read that file."));
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function submitGroupPhoto() {
+    const button = $("#processPhoto");
+    if (button.disabled) return;
+    const cid = $("#photoClass").value, date = $("#photoDate").value;
+    const absent = $("#photoAbsent").checked;
+    const result = $("#photoResult");
+    result.hidden = true;
+    button.disabled = true;
+    const inputs = [$("#photoDate"), $("#photoClass"), $("#photoPrevious"), $("#photoFile"), $("#photoAbsent")];
+    inputs.forEach(input => input.disabled = true);
+    button.textContent = "Processing…";
+    try {
+      const image = await readPhoto($("#photoFile").files[0]);
+      const r = await api("/api/group_photo", "POST", {class_id:cid, date, image, mark_remaining_absent:absent});
+      if (!isAdmin()) return;
+      result.hidden = false;
+      result.innerHTML = `<p>${esc(cid)} · ${esc(date)} · ${r.faces} detected · ${r.present} marked present · ${r.unchanged} already marked · ${r.absent} absent · ${r.wrong_class} wrong class · ${r.unknown} unknown</p>
+        <button type="button" class="btn" onclick="showPhotoReport(${j(cid)},${j(date)})">View in Start Class &amp; Monitor</button>`;
+      $("#photoFile").value = "";
+      $("#photoAbsent").checked = false;
+      await Promise.all([listPreviousClasses(), loadPhotoReport()]);
+    } finally {
+      inputs.forEach(input => input.disabled = false);
+      button.disabled = false;
+      button.textContent = "Mark Attendance";
+    }
+  }
+
+  function showPhotoReport(cid, date) {
+    $("#classMode").value = "reports";
+    $("#scanDay").value = $("#scanCourseSelect").value = $("#scanDivSelect").value = "ALL";
+    $("#reportDate").value = date;
+    openRoleView("admin-scanner", cid);
+  }
+
 
   async function allotCameraToCurrentClass() {
     const classId = $("#activeClassSelect").value;
@@ -708,24 +1129,26 @@
   }
 
   async function onClassSelectionChange() {
-    populateAllottedCamerasForClass($("#activeClassSelect").value);
+    if (isAdmin()) populateAllottedCamerasForClass($("#activeClassSelect").value);
     await loadClassReport();
   }
 
   async function startClassSession() {
     const classId = $("#activeClassSelect").value;
-    if (!classId) return toast("No class selected.", true);
+    if (!classId || $("#reportDate").value !== today()) return toast("Select a class for today.", true);
     // Every allotted camera is shown live; the selected one is recorded on the session.
     await api("/api/start_class", "POST", { class_id: classId, camera_id: $("#activeCameraSelect").value });
-    toast("Class session started");
-    await loadClassReport();
+    toast("Class monitoring started");
+    await loadCurrentTimeClasses(classId, true);
   }
 
   async function completeClassSession() {
-    await api("/api/complete_class", "POST", {
-      class_id: $("#activeClassSelect").value, mark_remaining_absent: $("#markAbsentChk").checked });
-    toast("Class marked completed");
-    await loadClassReport();
+    const cid = $("#activeClassSelect").value;
+    await api("/api/complete_class", "POST", {class_id:cid});
+    toast("Class completed");
+    $("#classMode").value = "reports";
+    $("#scanDay").value = "ALL";
+    await refreshTimetable(cid);
   }
 
   function stopFeeds() {
@@ -746,7 +1169,9 @@
         const res = await fetch(url);
         if (!alive()) break;
         if (res.ok) {
-          const next = URL.createObjectURL(await res.blob());
+          const blob = await res.blob();
+          if (!alive()) break;
+          const next = URL.createObjectURL(blob);
           img.src = next;
           if (objectUrl) URL.revokeObjectURL(objectUrl);
           objectUrl = next;
@@ -754,12 +1179,14 @@
           box.dataset.state = "live";
         } else {
           const out = await res.json().catch(() => ({}));
+          if (!alive()) break;
           box.textContent = out.state === "connecting" ? "Connecting to camera..."
             : out.state === "disabled" ? "No camera detected (camera is disabled)" : "No camera detected";
           box.dataset.state = out.state || "offline";
           delay = 1000;
         }
       } catch (e) {
+        if (!alive()) break;
         box.textContent = "No camera detected";
         delay = 2000;
       }
@@ -785,7 +1212,7 @@
       tile.className = "feed";
       tile.innerHTML = `<div class="feed-title"><span><b>${esc(cam.camera_id)}</b> · ${esc(cam.name)}</span>
         <button type="button" class="btn small" onclick="removeAllotment(${j(cam.camera_id)})">Remove</button></div>
-        <div class="feed-body">${running ? "Connecting to camera..." : "Click Start Class to view"}</div>`;
+        <div class="feed-body">${running ? "Connecting to camera..." : "Standby"}</div>`;
       grid.append(tile);
       if (running) pollInto(tile.querySelector(".feed-body"),
         `/api/cameras/${encodeURIComponent(cam.camera_id)}/frame`, () => generation === feedGeneration);
@@ -801,6 +1228,7 @@
   }
 
   function stopLivePreview() {
+    lockedFrameB64 = "";
     previewGeneration++;
     const box = $("#regPreview");
     if (box) box.textContent = "Camera is off";
@@ -817,9 +1245,11 @@
 
   async function captureSnapshot() {
     const source = $("#rtspUrlInput").value.trim();
+    const generation = previewGeneration;
     const out = await api(`/api/snapshot?source=${encodeURIComponent(source)}`);
-    lockedFrameB64 = out.image;
+    if (generation !== previewGeneration) return;
     stopLivePreview();
+    lockedFrameB64 = out.image;
     const img = document.createElement("img");
     img.src = out.image;
     $("#regPreview").replaceChildren(img);
@@ -854,64 +1284,103 @@
     await loadInitialData();
   }
 
-  async function editUser(uid, curName, curDept, curDiv) {
-    const name = prompt("Update full name:", curName);
-    if (name === null) return;
-    const department = prompt("Update course (MCA/MBA):", curDept);
-    if (department === null) return;
-    const div_code = prompt("Update division (DIV-A/DIV-B):", curDiv);
-    if (div_code === null) return;
-    await api(`/api/users/${encodeURIComponent(uid)}`, "PUT", { name, department, div_code });
-    toast("User updated");
+  function closeEditor() {
+    const form = $("#editUserForm");
+    form.hidden = true;
+    form.reset();
+    delete form.dataset.uid;
+  }
+
+  function editUser(uid) {
+    const user = userRows.find(u => u.user_id === uid);
+    if (!user) return;
+    const student = user.role === "student";
+    const form = $("#editUserForm");
+    form.dataset.uid = uid;
+    $("#editTitle").textContent = student ? "Edit student" : "Edit user";
+    $("#editId").textContent = uid;
+    $("#editName").value = user.name;
+    $("#editUsername").value = user.username;
+    $("#editDept").value = user.department;
+    $("#editDivision").value = user.div_code || "";
+    $("#editDivisionField").hidden = !student;
+    $("#editDivision").required = student;
+    form.hidden = false;
+    form.scrollIntoView({block:"nearest"});
+    $("#editName").focus();
+  }
+
+  async function saveUser() {
+    const uid = $("#editUserForm").dataset.uid;
+    const user = userRows.find(u => u.user_id === uid);
+    if (!user) return;
+    const values = {name:$("#editName").value.trim(), username:$("#editUsername").value.trim(),
+      department:$("#editDept").value.trim()};
+    if (user.role === "student") {
+      values.div_code = $("#editDivision").value.trim().toUpperCase();
+      values.department = values.department.toUpperCase();
+      if (!allTimetableCache.some(c => c.course_code === values.department && c.div_code === values.div_code)
+          && (values.department !== user.department || values.div_code !== user.div_code))
+        return toast("Select a course and division from the timetable.", true);
+    }
+    if (Object.values(values).some(v => !v)) return toast("Complete all fields.", true);
+    await api(`/api/users/${encodeURIComponent(uid)}`, "PUT", values);
+    closeEditor();
+    toast("Changes saved");
     await loadInitialData();
   }
 
   async function deleteUser(uid) {
     if (!confirm(`Delete user ${uid}?`)) return;
     await api(`/api/users/${encodeURIComponent(uid)}`, "DELETE");
+    if ($("#editUserForm").dataset.uid === uid) closeEditor();
     toast("User deleted");
     await loadInitialData();
   }
 
-  async function refreshRoster() {
-    // STAFF DISABLED: if (currentUser?.role === "teacher") return loadTeacherRoster();
-    await loadClassReport();
-  }
-
-  async function setManualAttendance(classId, studentUserId, status) {
-    await api("/api/attendance", "POST", { student_user_id: studentUserId, class_id: classId, status });
-    toast(`Marked ${studentUserId} as ${status}`);
-    await refreshRoster();
-  }
-
-  async function updateAttendanceStatus(attId, status) {
-    await api(`/api/attendance/${encodeURIComponent(attId)}`, "PUT", { status });
-    toast(`Attendance updated to ${status}`);
-    await refreshRoster();
-  }
-
-  async function deleteAttendance(attId) {
-    if (!confirm(`Delete attendance record ${attId}?`)) return;
-    await api(`/api/attendance/${encodeURIComponent(attId)}`, "DELETE");
-    toast("Attendance record deleted");
-    await loadClassReport();
-  }
+  let liveRoster = [];
+  let pendingDelete = null;
+  let savingMark = false;
+  $("#adminRosterBody").addEventListener("click", async event => {
+    const button = event.target.closest("button[data-mark]");
+    if (!button || savingMark || !selectedReport) return;
+    const row = liveRoster[Number(button.closest("td").dataset.index)];
+    if (!row) return;
+    const [class_id, date] = JSON.parse(selectedReport);
+    const action = button.dataset.mark;
+    if (action === "confirm" || action === "cancel") {
+      pendingDelete = action === "confirm" ? row.attendance_id : null;
+      $("#adminRosterBody").querySelectorAll("td[data-index]").forEach(cell => {
+        const confirming = pendingDelete && liveRoster[Number(cell.dataset.index)].attendance_id === pendingDelete;
+        cell.firstElementChild.hidden = Boolean(confirming);
+        cell.lastElementChild.hidden = !confirming;
+      });
+      return;
+    }
+    if (action === "DELETE" && (!row.attendance_id || pendingDelete !== row.attendance_id)) return;
+    const previous = row.attendance_id ? [row.attendance_id, row.status, row.method, row.timestamp] : null;
+    savingMark = true;
+    pendingDelete = null;
+    try {
+      if (action === "DELETE") {
+        await api("/api/attendance/" + encodeURIComponent(row.attendance_id), "DELETE", {previous});
+        toast(`Attendance deleted for ${row.name}`);
+      } else {
+        await api("/api/attendance", "POST", {class_id, date, student_user_id:row.user_id, status:action, previous});
+        toast(`${row.name} marked ${action.toLowerCase()}`);
+      }
+    } finally {
+      savingMark = false;
+      $("#adminRosterBody").lastContent = null;
+      if (currentUser && !$("#view-admin-scanner").hidden) await loadClassReport();
+      if (currentUser?.role === "teacher") await loadHistory();
+    }
+  });
 
   async function deleteReviewItem(revId) {
     await api(`/api/review/${encodeURIComponent(revId)}`, "DELETE");
     toast("Review entry removed");
-    await loadReviewQueue();
-  }
-
-  async function loadReviewQueue() {
-    const rows = await api("/api/review");
-    $("#unidGrid").innerHTML = rows.length ? rows.map((u) => `
-      <div class="card ${u.detected_name ? "wrong-class" : ""}">
-        <img src="${esc(u.snapshot_path)}" alt="Captured face" />
-        <div><b>${u.detected_name ? "Unidentified - " + esc(u.detected_name) : "Unidentified"}</b></div>
-        <div class="muted" style="font-size:0.74rem;">${esc(u.class_id)} · ${esc(u.timestamp)}</div>
-        <button type="button" class="btn small danger" onclick="deleteReviewItem(${j(u.review_id)})">Dismiss</button>
-      </div>`).join("") : '<span class="muted">Nothing to review.</span>';
+    await loadClassReport();
   }
 
   async function initTables() {
@@ -921,8 +1390,11 @@
   }
 
   async function loadTable() {
-    tableData = await api(`/api/tables/${$("#tableSelect").value}`);
     $("#rowForm").hidden = true;
+    const table = $("#tableSelect").value;
+    const data = await api(`/api/tables/${table}`);
+    if (table !== $("#tableSelect").value) return;
+    tableData = data;
     const cols = tableData.columns;
     $("#tableHead").innerHTML = `<tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}<th>Actions</th></tr>`;
     $("#tableBody").innerHTML = tableData.rows.length ? tableData.rows.map((r, i) => `
@@ -937,12 +1409,12 @@
   function openRowForm(index) {
     editingIndex = index;
     const row = index < 0 ? {} : tableData.rows[index];
-    const fields = [...tableData.columns];
+    const fields = tableData.columns.filter(c => tableData.table !== "users" || !["has_face","photo_path"].includes(c));
     if (tableData.table === "users") fields.push("password");
     const form = $("#rowForm");
     form.innerHTML = `<div class="three">${fields.map((c) => `
       <label class="field"><span>${esc(c)}${tableData.required.includes(c) ? " *" : ""}</span>
-      <input name="${esc(c)}" value="${esc(row[c])}" ${index >= 0 && tableData.keys.includes(c) ? "readonly" : ""} /></label>`).join("")}</div>
+      <input type="${c === "password" ? "password" : "text"}" name="${esc(c)}" value="${esc(row[c])}" ${index >= 0 && tableData.keys.includes(c) ? "readonly" : ""} /></label>`).join("")}</div>
       <div class="row"><button class="btn success">Save</button>
       <button type="button" class="btn" onclick="$('#rowForm').hidden = true">Cancel</button></div>`;
     form.hidden = false;
@@ -969,76 +1441,32 @@
     await loadTable();
   }
 
-  /* STAFF DISABLED
-  async function loadTeacherRoster() {
-    const classId = $("#teacherClassSelect").value;
-    if (!classId) return;
-    const res = await fetch(`/api/class_report/${encodeURIComponent(classId)}`);
-    const data = await res.json();
-    const tbody = $("#teacherRosterBody");
-    tbody.innerHTML = "";
-    data.roster.forEach((r) => {
-      const actionBtns = r.attendance_id
-        ? `<button type="button" class="btn small" onclick="updateAttendanceStatus(${j(r.attendance_id)},'PRESENT')">PRESENT</button>
-           <button type="button" class="btn small" onclick="updateAttendanceStatus(${j(r.attendance_id)},'ABSENT')">ABSENT</button>
-           <button type="button" class="btn small" onclick="updateAttendanceStatus(${j(r.attendance_id)},'UNMARKED')">UNMARKED</button>`
-        : `<button type="button" class="btn small" onclick="setManualAttendance(${j(classId)},${j(r.user_id)},'PRESENT')">PRESENT</button>
-           <button type="button" class="btn small" onclick="setManualAttendance(${j(classId)},${j(r.user_id)},'ABSENT')">ABSENT</button>
-           <button type="button" class="btn small" onclick="setManualAttendance(${j(classId)},${j(r.user_id)},'UNMARKED')">UNMARKED</button>`;
-
-      tbody.innerHTML += `
-        <tr>
-          <td>${esc(r.user_id)}</td>
-          <td><b>${esc(r.name)}</b></td>
-          <td>${esc(r.div_code)}</td>
-          <td>${pill(r.status)}</td>
-          <td class="actions">${actionBtns}</td>
-        </tr>`;
-    });
-
-    const attAll = await (await fetch("/api/attendance")).json();
-    const mine = attAll.filter((a) => a.student_user_id === currentUser.user_id);
-    const ownBody = $("#teacherOwnAttendanceBody");
-    ownBody.innerHTML = mine.length ? mine.map((m) => `
-      <tr>
-        <td>${esc(m.date)}</td>
-        <td><b>${esc(m.class_id)}</b></td>
-        <td>${pill(m.status)}</td>
-        <td class="muted">${esc(m.marked_at)}</td>
-      </tr>`).join("") : `<tr><td colspan="4" class="muted" style="text-align:center;">No personal attendance records yet.</td></tr>`;
-  }
-  */
-
-  async function loadInitialData() {
-    if (currentUser?.role === "student") {
-      await loadStudentPortal();
-      return;
+  let initialRequest = 0;
+  async function loadInitialData(preferred) {
+    const request = ++initialRequest;
+    if (currentUser?.role === "student") return loadStudentPortal();
+    const timetable = await api("/api/timetable");
+    if (!currentUser || request !== initialRequest) return;
+    allTimetableCache = timetable;
+    if (currentUser.role === "teacher") {
+      const students = await api("/api/students");
+      if (request !== initialRequest) return;
+      const select = $("#historyStudent");
+      const old = select.value;
+      select.replaceChildren();
+      students.forEach(u => select.add(new Option(`${u.name} · ${u.user_id} · ${u.department} ${u.div_code}`, u.user_id)));
+      if (students.some(u => u.user_id === old)) select.value = old;
+      return Promise.all([loadCurrentTimeClasses(), loadHistory()]);
     }
-
-    /* STAFF DISABLED
-    if (currentUser?.role === "teacher") {
-      const tSel = $("#teacherClassSelect");
-      tSel.innerHTML = "";
-      allTimetableCache.forEach((t) => {
-        tSel.add(new Option(`${t.class_id} | ${t.days} ${t.start_time}-${t.end_time} | ${t.name}`, t.class_id));
-      });
-      await loadTeacherRoster();
-      return;
+    if (!$("#view-photo").hidden) {
+      setClassOptions($("#photoClass"), timetable, $("#photoClass").value || $("#activeClassSelect").value);
+      return Promise.all([listPreviousClasses(), loadPhotoReport()]);
     }
-    */
-
-    allTimetableCache = await api("/api/timetable");
-    // Admin setup
-    camerasCache = await api("/api/cameras");
-    const usrRows = await api("/api/users");
-    const schedCamSel = $("#schedCamSelect");
-    if (schedCamSel) {
-      schedCamSel.innerHTML = "";
-      schedCamSel.add(new Option("None", ""));
-      camerasCache.forEach((c) => {
-        schedCamSel.add(new Option(`${c.camera_id} (${c.name})`, c.camera_id));
-      });
-    }
+    const [cameras, usrRows] = await Promise.all([api("/api/cameras"), api("/api/users")]);
+    if (request !== initialRequest) return;
+    camerasCache = cameras;
+    userRows = usrRows;
+    if (!$("#view-timetable").hidden) return renderTimetable();
 
     const camBody = $("#camerasBody");
     camBody.innerHTML = "";
@@ -1066,43 +1494,124 @@
           <td><span class="pill neutral">${esc(u.role)}</span></td>
           <td>${esc(u.department)}${u.div_code ? " · " + esc(u.div_code) : ""}</td>
           <td class="actions">
-            <button type="button" class="btn small" onclick="editUser(${j(u.user_id)},${j(u.name)},${j(u.department)},${j(u.div_code)})">Edit</button>
+            <button type="button" class="btn small" onclick="editUser(${j(u.user_id)})">Edit</button>
             <button type="button" class="btn small danger" onclick="deleteUser(${j(u.user_id)})">Delete</button>
           </td>
         </tr>`;
     });
 
-    await loadCurrentTimeClasses();
+    if (!$("#view-admin-scanner").hidden) await loadCurrentTimeClasses(preferred);
   }
 
 
-  async function scheduleCustomClass() {
-    const out = await api("/api/timetable", "POST", {
-      class_id: $("#schedClassId").value, course_code: $("#schedCourse").value, course_name: $("#schedSubject").value,
-      div_code: $("#schedDiv").value, days: $("#schedDay").value, start_time: $("#schedStart").value,
-      end_time: $("#schedEnd").value, room_camera_id: $("#schedCamSelect").value || null });
-    toast(`Scheduled custom class ${out.class_id}`);
-    $("#schedClassId").value = "";
-    $("#schedSubject").value = "";
-    await loadInitialData();
+  const weekdays = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const classDays = c => c.days.split(",").map(d => d.trim());
+  const timeLabel = minutes => [Math.floor(minutes / 60), minutes % 60].map(v => String(v).padStart(2,"0")).join(":");
+
+  function renderTimetable() {
+    const day = $("#ttDay").value, text = $("#ttSearch").value.trim().toLowerCase();
+    const matches = allTimetableCache.filter(c => (!day || classDays(c).includes(day)) &&
+      [c.class_id,c.name,c.teacher_name,c.course_name,c.course_code,c.div_code].join(" ").toLowerCase().includes(text));
+    matches.sort((a,b) => Number(b.class_id === lastSavedClass) - Number(a.class_id === lastSavedClass)
+      || (day ? 0 : weekdays.indexOf(classDays(a)[0])-weekdays.indexOf(classDays(b)[0]))
+      || a.start_time.localeCompare(b.start_time) || a.class_id.localeCompare(b.class_id));
+    $("#ttRows").innerHTML = matches.map(c => `<tr>
+      <td>${esc(classDays(c).join(", "))}</td><td>${esc(c.start_time)}–${esc(c.end_time)}</td>
+      <td><b>${esc(c.course_name)}</b><div class="muted">${esc(c.class_id)} · ${esc(c.course_code)} · ${esc(c.div_code)}</div></td>
+      <td>${esc(c.teacher_name || "—")}</td><td>${esc(c.assigned_cameras.join(", ") || "—")}</td>
+      <td class="actions"><button class="btn small" onclick="editSlot(${j(c.class_id)})">Edit</button></td></tr>`).join("")
+      || '<tr><td colspan="6" class="muted">No matching classes</td></tr>';
   }
+
+  function previewWindow() {
+    const start = $("#schedStart").value, end = $("#schedEnd").value;
+    const [h,m] = start.split(":").map(Number);
+    const until = timeLabel(h*60 + m + 10);
+    $("#windowPreview").textContent = start && end && start < end ? start + "–" + (until < end ? until : end) : "—";
+  }
+
+  function editSlot(id = "") {
+    const c = allTimetableCache.find(item => item.class_id === id);
+    const form = $("#slotForm");
+    form.dataset.key = id;
+    $("#slotTitle").textContent = c ? "Edit Class" : "Add Class";
+    $("#schedClassId").value = id;
+    $("#schedClassId").readOnly = Boolean(c);
+    $("#schedSubject").value = c?.course_name || "";
+    $("#schedTeacher").replaceChildren(new Option("Unassigned",""));
+    userRows.filter(u => u.role === "teacher").forEach(u => $("#schedTeacher").add(new Option(u.name,u.user_id)));
+    $("#schedTeacher").value = c?.teacher_user_id || "";
+    for (const [selector, key, initial] of [["#schedCourse","course_code",["MCA","MBA"]],["#schedDiv","div_code",["DIV-A","DIV-B"]]]) {
+      const entries = [...new Set([...initial,...allTimetableCache.map(x=>x[key])])];
+      $(selector).replaceChildren(...entries.map(v=>new Option(v,v)));
+      $(selector).value = c?.[key] || initial[0];
+    }
+    $("#schedCamSelect").replaceChildren(new Option("None",""));
+    camerasCache.forEach(cam => $("#schedCamSelect").add(new Option(cam.name + (cam.enabled ? "" : " (disabled)"),cam.camera_id)));
+    $("#schedCamSelect").value = c?.room_camera_id || "";
+    const now = new Date();
+    const days = c ? classDays(c) : [$("#ttDay").value || weekdays[(now.getDay()+6)%7]];
+    $("#schedDays").innerHTML = weekdays.map(d => `<label class="day-choice"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}>${d}</label>`).join("");
+    const minutes = Math.min(1438, now.getHours()*60 + now.getMinutes());
+    $("#schedStart").value = c?.start_time || timeLabel(minutes);
+    $("#schedEnd").value = c?.end_time || timeLabel(Math.min(1439,minutes+60));
+    previewWindow();
+    form.hidden = false;
+    form.scrollIntoView({block:"nearest"});
+    $(c ? "#schedSubject" : "#schedClassId").focus();
+  }
+
+  async function saveTimetableSlot() {
+    const form = $("#slotForm"), key = form.dataset.key;
+    const days = [...form.querySelectorAll("#schedDays input:checked")].map(el => el.value);
+    if (!days.length) return toast("Select at least one day.", true);
+    const payload = {
+      course_code: $("#schedCourse").value, course_name: $("#schedSubject").value.trim(), div_code: $("#schedDiv").value,
+      days:days.join(","), start_time: $("#schedStart").value, end_time: $("#schedEnd").value,
+      teacher_user_id:$("#schedTeacher").value || null, room_camera_id:$("#schedCamSelect").value || null
+    };
+    if (!payload.course_name || payload.start_time >= payload.end_time) return toast("Check the subject and class times.", true);
+    if (!key) payload.class_id = $("#schedClassId").value.trim();
+    const previous = allTimetableCache.find(c=>c.class_id === key);
+    if (previous && (previous.course_code !== payload.course_code || previous.div_code !== payload.div_code) &&
+        !confirm("Update enrollment for the new course and division?")) return;
+    $("#saveSlot").disabled = true;
+    try {
+      const result = await api(key ? "/api/timetable/" + encodeURIComponent(key) : "/api/timetable", key ? "PUT" : "POST", payload);
+      form.hidden = true;
+      $("#ttDay").value = "";
+      $("#ttSearch").value = "";
+      $("#scanCourseSelect").value = $("#scanDivSelect").value = $("#scanDay").value = "ALL";
+      $("#classMode").value = "now";
+      lastSavedClass = result.class_id;
+      toast("Class saved");
+      await loadInitialData();
+    } finally {
+      $("#saveSlot").disabled = false;
+    }
+  }
+
 
   async function registerStudent() {
-    const mode = $("#regModeSelect").value;
-    let image = lockedFrameB64;
-    if (mode === "upload") {
-      const f = $("#sPhotoFile");
-      if (!f.files.length) return toast("Select a photo file or use the live camera.", true);
-      image = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(f.files[0]);
-      });
+    const button = $("#registerBtn");
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await submitRegistration();
+    } finally {
+      button.disabled = false;
     }
-    const out = await api("/api/register_student", "POST", {
+  }
+
+  async function submitRegistration() {
+    const mode = $("#regModeSelect").value;
+    if (mode === "live" && !lockedFrameB64) return toast("Capture a photo first.", true);
+    const details = {
       student_id: $("#sId").value, name: $("#sName").value, username: $("#sUsername").value,
       password: $("#sPassword").value, department: $("#sCourse").value, div_code: $("#sDiv").value,
-      source_mode: mode, source: $("#rtspUrlInput").value.trim(), image });
+      source_mode: mode, source: $("#rtspUrlInput").value.trim() };
+    const image = mode === "upload" ? await readPhoto($("#sPhotoFile").files[0]) : lockedFrameB64;
+    const out = await api("/api/register_student", "POST", {...details, image});
     toast(`Created & linked ${out.name} (${out.username})`);
     ["#sId", "#sName", "#sUsername", "#sPassword", "#sPhotoFile"].forEach((id) => { $(id).value = ""; });
     lockedFrameB64 = "";
@@ -1110,91 +1619,48 @@
     await loadInitialData();
   }
 
-  // Refresh roster and monitoring status while the scanner page is open.
-  setInterval(() => {
-    if (currentUser?.role === "admin" && !$("#view-admin-scanner").hidden) loadClassReport();
-  }, 3000);
-
-  // Move to the next class automatically as time passes.
-  setInterval(() => {
-    if (currentUser?.role === "admin" && !$("#view-admin-scanner").hidden) loadCurrentTimeClasses();
-  }, 30000);
-
-  async function loadClassReport() {
-    const classId = $("#activeClassSelect").value;
-    if (!classId) {
-      $("#adminRosterBody").innerHTML = "";
-      $("#sessionStatusBox").textContent = "No class is scheduled right now.";
-      renderFeeds("", [], null);
-      return;
-    }
-    const data = await api(`/api/class_report/${encodeURIComponent(classId)}`);
-    $("#sessionStatusBox").innerHTML = data.session
-      ? `<b>${esc(data.session.status)}</b> · ${esc(data.session.session_id)} · Present: ${esc(data.session.present)}`
-      : "Session: Not started today.";
-    renderFeeds(classId, data.assigned_cameras, data.session);
-    const box = $("#monitorBox");
-    const running = data.session && data.session.status === "ACTIVE";
-    box.classList.toggle("scanning-on", Boolean(running));
-    box.textContent = !running ? "Monitoring: off"
-      : !data.monitor ? "Monitoring: starting..."
-      : `Monitoring: on · last check ${data.monitor.last_check || "-"} · ` +
-        Object.entries(data.monitor.cameras).map(([c, t]) => `${c}: ${t}`).join(" · ");
-
-    const tbody = $("#adminRosterBody");
-    tbody.innerHTML = "";
-    data.roster.forEach((r) => {
-      const actionBtns = r.attendance_id
-        ? `<button type="button" class="btn small" onclick="updateAttendanceStatus(${j(r.attendance_id)},'PRESENT')">Present</button>
-           <button type="button" class="btn small" onclick="updateAttendanceStatus(${j(r.attendance_id)},'ABSENT')">Absent</button>
-           <button type="button" class="btn small danger" onclick="deleteAttendance(${j(r.attendance_id)})">Del</button>`
-        : `<button type="button" class="btn small" onclick="setManualAttendance(${j(classId)},${j(r.user_id)},'PRESENT')">Mark Present</button>
-           <button type="button" class="btn small" onclick="setManualAttendance(${j(classId)},${j(r.user_id)},'ABSENT')">Mark Absent</button>`;
-      tbody.innerHTML += `
-        <tr>
-          <td>${esc(r.user_id)}</td>
-          <td><b>${esc(r.name)}</b></td>
-          <td>${esc(r.div_code)}</td>
-          <td>${pill(r.status)}</td>
-          <td class="actions">${actionBtns}</td>
-        </tr>`;
-    });
+  let lastRefresh = 0;
+  function refreshScanner() {
+    $("#reportDate").max = $("#photoDate").max = today();
+    if (!currentUser || $("#view-admin-scanner").hidden) return;
+    const now = Date.now();
+    if (now - lastRefresh >= 30000 || Math.floor(now / 60000) !== Math.floor(lastRefresh / 60000)) {
+      lastRefresh = now;
+      refreshTimetable();
+      if (currentUser.role === "teacher") loadHistory();
+    } else loadClassReport();
   }
+  setInterval(refreshScanner, 3000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { lastRefresh = 0; refreshScanner(); }
+  });
 
   async function loadStudentPortal() {
     const data = await api("/api/student_portal");
     $("#myClassLabel").innerHTML = `Course: <b>${esc(data.course)}</b> · Division: <b>${esc(data.division)}</b>`;
+    $("#warningPanel").hidden = !data.warnings.length;
+    updateResults("#warningList", data.warnings.map(w => `<div class="status-strip warning-strip">
+      <b>Not enrolled</b> · ${esc(w.course_name)}
+      (${esc(w.class_id)} · ${esc(w.course_code)} ${esc(w.div_code)}) on ${esc(w.class_date)}.
+      <div>Class time ${esc(w.start_time)}–${esc(w.end_time)} · Detected ${esc(w.detected_at)}</div>
+      </div>`).join(""));
     $("#studentRecordsBody").innerHTML = data.records.length ? data.records.map((r) => `
       <tr><td>${esc(r.day)}</td><td>${esc(r.date)}</td><td><b>${esc(r.subject)}</b></td>
-      <td>${esc(r.start_time)}-${esc(r.end_time)}</td><td>${esc(r.marked_at)}</td><td>${pill(r.status)}</td></tr>`).join("")
-      : '<tr><td colspan="6" class="muted" style="text-align:center;">No classes yet.</td></tr>';
+      <td>${esc(r.start_time)}-${esc(r.end_time)}</td><td>${esc(r.marked_at)}</td><td>${r.no_record ? '<span class="pill neutral">No record</span>' : pill(r.status)}</td></tr>`).join("")
+      : '<tr><td colspan="6" class="muted" style="text-align:center;">No records</td></tr>';
 
-    // Rows are the weekday slots; a class with other timings sits in the row it overlaps most.
-    const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-    const rows = [["09:00", "10:30"], ["10:30", "12:30"], ["13:30", "15:00"], ["15:00", "17:00"]];
-    const overlap = (c, r) => Math.min(mins(c.end_time), mins(r[1])) - Math.max(mins(c.start_time), mins(r[0]));
+    const rows = [...new Set(data.slots.map(c => c.start_time + "-" + c.end_time))].sort().map(t => t.split("-"));
     const cells = rows.map(() => ({}));
-    const outside = [];
-    data.slots.forEach((c) => {
-      const scores = rows.map((r) => overlap(c, r));
-      const best = scores.indexOf(Math.max(...scores));
-      c.days.split(",").map((d) => d.trim()).forEach((d) => {
-        if (scores[best] > 0) (cells[best][d] ||= []).push(c);
-        else outside.push([c, d]);
-      });
-    });
-    outside.forEach(([c, d]) => {   // e.g. an evening custom class
-      let i = rows.findIndex((r) => r[0] === c.start_time && r[1] === c.end_time);
-      if (i < 0) { i = rows.push([c.start_time, c.end_time]) - 1; cells.push({}); }
-      (cells[i][d] ||= []).push(c);
+    data.slots.forEach(c => {
+      const i = rows.findIndex(r => r[0] === c.start_time && r[1] === c.end_time);
+      c.days.split(",").map(d => d.trim()).forEach(d => (cells[i][d] ||= []).push(c));
     });
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     if (cells.some((c) => c.Sun)) days.push("Sun");
     $("#excelTimetableBody").closest("table").tHead.innerHTML =
       `<tr><th>Time Slot</th>${days.map((d) => `<th>${d}</th>`).join("")}</tr>`;
     $("#excelTimetableBody").innerHTML = rows.map((r, i) => {
-      const lunch = r[0] === "13:30" ? `<tr class="break-row"><td colspan="${days.length + 1}">BREAK 12:30-13:30</td></tr>` : "";
-      return `${lunch}<tr><td class="time-col">${r[0]}-${r[1]}</td>${days.map((d) => `<td>${(cells[i][d] || []).map((c) =>
+      return `<tr><td class="time-col">${esc(r[0])}-${esc(r[1])}</td>${days.map((d) => `<td>${(cells[i][d] || []).map((c) =>
         `<div class="slot-pill"><b>${esc(c.course_name)}</b>${c.start_time !== r[0] || c.end_time !== r[1]
           ? `<br/><span class="muted">${esc(c.start_time)}-${esc(c.end_time)}</span>` : ""}</div>`).join("") || '<span class="muted">-</span>'}</td>`).join("")}</tr>`;
     }).join("");
