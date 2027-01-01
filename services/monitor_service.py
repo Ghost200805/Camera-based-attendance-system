@@ -1,20 +1,21 @@
-"""Continuous monitoring: watches every enabled camera of every class that is running today."""
+
 import time
 import datetime
 import threading
 import traceback
 import numpy as np
-from db import get_db
+from db import get_db, expire_sessions
 from services.camera_service import get_frame
+from services.attendance_window import close_due_windows
 from services.vision_service import extract_faces, match_student, MATCH_THRESHOLD
-from services.attendance_service import record_face
+from services.attendance_service import record_face, load_flags
 
-INTERVAL = 1.0          # pause between passes (keep below camera_service.IDLE_AFTER)
-CONFIRM = 2             # sightings needed before anything is recorded
-CONFIRM_WINDOW = 15.0   # ...within this many seconds
+INTERVAL = 1.0        
+CONFIRM = 2            
+CONFIRM_WINDOW = 15.0  
 
-_sessions = {}          # session_id -> memory of who was seen / already flagged
-status = {}             # session_id -> {"last_check": str, "cameras": {id: text}}
+_sessions = {}       
+status = {}             
 
 
 def _same(a, b):
@@ -34,7 +35,11 @@ def _confirmed(memory, uid, desc):
 
 
 def check_once():
+    close_due_windows()
     conn = get_db()
+    if conn.execute("SELECT 1 FROM sessions WHERE status='ACTIVE' AND date<?", (datetime.date.today().isoformat(),)).fetchone():
+        expire_sessions(conn)
+        conn.commit()
     rows = conn.execute(
         "SELECT s.session_id, s.class_id, c.camera_id, c.name, c.source FROM sessions s "
         "JOIN class_cameras cc ON cc.class_id=s.class_id JOIN cameras c ON c.camera_id=cc.camera_id "
@@ -46,9 +51,15 @@ def check_once():
             _sessions.pop(sid, None)
             status.pop(sid, None)
 
+    for sid in running:
+        if sid in status:
+            enabled = {r["camera_id"] for r in rows if r["session_id"] == sid}
+            status[sid]["cameras"] = {k:v for k,v in status[sid]["cameras"].items() if k in enabled}
     for r in rows:
         sid = r["session_id"]
-        memory = _sessions.setdefault(sid, {"pending": [], "flagged": []})
+        if sid not in _sessions:
+            _sessions[sid] = {"pending": [], "flagged": load_flags(sid)}
+        memory = _sessions[sid]
         info = status.setdefault(sid, {"last_check": None, "cameras": {}})
         frame, state = get_frame(r["source"])
         if frame is None:
@@ -69,14 +80,17 @@ def check_once():
         info["last_check"] = datetime.datetime.now().strftime("%H:%M:%S")
 
 
-def _loop():
-    while True:
+def _loop(stop):
+    while not stop.is_set():
         try:
             check_once()
         except Exception:
             traceback.print_exc()
-        time.sleep(INTERVAL)
+        stop.wait(INTERVAL)
 
 
 def start_monitor():
-    threading.Thread(target=_loop, daemon=True).start()
+    stop = threading.Event()
+    thread = threading.Thread(target=_loop, args=(stop,), daemon=True)
+    thread.start()
+    return stop, thread
